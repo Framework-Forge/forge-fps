@@ -62,16 +62,23 @@ local function cancelBenchmark(message)
     generation = generation + 1; benchmark = nil; FpsMetrics.endCapture(); FpsGraphics.restore(); FpsPerformance.restore(); apply(true)
     SendNUIMessage({ action = 'testEnd', message = message or 'Comparação cancelada. Configuração anterior restaurada.' })
 end
+local receivePolicy
+local function showPanel(adminPolicy)
+    if not ready or IsNuiFocused() or IsPauseMenuActive() or IsEntityDead(PlayerPedId()) then return false end
+    if adminPolicy and not receivePolicy(adminPolicy) then return false end
+    locale = FpsLocale.resolve(true)
+    TriggerServerEvent('forge-fps:policy:request')
+    session = session + 1; opened = true; FpsMetrics.reset(); SetNuiFocus(true, true)
+    SendNUIMessage({ action = 'open', payload = snapshot(), tab = adminPolicy and 'admin' or nil })
+    return true
+end
+
 local function open()
     if benchmark then cancelBenchmark() end
     if opened then
         close(); return
     end
-    if not ready or IsNuiFocused() or IsPauseMenuActive() or IsEntityDead(PlayerPedId()) then return end
-    locale = FpsLocale.resolve(true)
-    TriggerServerEvent('forge-fps:policy:request')
-    session = session + 1; opened = true; FpsMetrics.reset(); SetNuiFocus(true, true)
-    SendNUIMessage({ action = 'open', payload = snapshot() })
+    showPanel()
 end
 local function validSession(data)
     return opened and type(data) == 'table' and data.session == session and not benchmark
@@ -115,10 +122,10 @@ RegisterNUICallback('preset', function(data, cb)
     local value, reason = FpsSettings.preset(data.id, settings)
     cb(value and commit(value) or { ok = false, message = reason })
 end)
-RegisterNetEvent('forge-fps:policy:updated', function(payload)
+receivePolicy = function(payload)
     local wasReady, oldRevision, oldAdmin = FpsPolicy.ready, FpsPolicy.revision, FpsPolicy.admin
-    if not FpsPolicy.receive(payload) then return end
-    if wasReady and oldRevision == FpsPolicy.revision and oldAdmin == FpsPolicy.admin then return end
+    if not FpsPolicy.receive(payload) then return false end
+    if wasReady and oldRevision == FpsPolicy.revision and oldAdmin == FpsPolicy.admin then return true end
     cancelBenchmark('Política administrativa mudou. Comparação cancelada.')
     FpsGraphics.restore(); FpsPerformance.restore()
     local candidate = next(loadedPreferences) and loadedPreferences or settings
@@ -131,7 +138,9 @@ RegisterNetEvent('forge-fps:policy:updated', function(payload)
     loadedPreferences = {}; autoLevel, lowTicks, highTicks = 0, 0, 0; apply(true)
     SendNUIMessage({ action = 'policy', payload = snapshot(), message =
     'Política administrativa sincronizada. Ajustes revogados foram suspensos.' })
-end)
+    return true
+end
+RegisterNetEvent('forge-fps:policy:updated', receivePolicy)
 RegisterNetEvent('forge-fps:policy:reply', function(id, response)
     if type(response) ~= 'table' then return end
     local callback = pendingPolicy[id]; if not callback then return end
@@ -232,6 +241,13 @@ end)
 RegisterCommand(Config.Command, open, false)
 if Config.Key ~= '' then RegisterKeyMapping(Config.Command, 'Forge FPS: abrir painel', 'keyboard', Config.Key) end
 exports('Open', open)
+exports('OpenAdminPanel', function(policy)
+    if GetInvokingResource() ~= 'forge-boss' or type(policy) ~= 'table' or policy.admin ~= true then
+        return { ok = false, error = 'no_permission' }
+    end
+    if opened or benchmark then return false end
+    return showPanel(policy)
+end)
 exports('GetSettings', function() return FpsSettings.copy(settings) end)
 exports('GetMetrics', function() return FpsSettings.copy(FpsMetrics.snapshot(GetGameTimer())) end)
 exports('SetSuspended', function(value)

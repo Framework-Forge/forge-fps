@@ -26,6 +26,13 @@ local function snapshot(source)
     end
     return {rules=current,revision=revision,admin=allowed(source),exclusive=exclusive,baselines=baselines}
 end
+exports('CanOpenForgeBossPanel', function(source, opening)
+    if GetInvokingResource() ~= 'forge-boss' or type(source) ~= 'number' or source <= 0 or not allowed(source) then
+        return false
+    end
+    return true, opening == true and snapshot(source) or nil
+end)
+
 RegisterNetEvent('forge-fps:policy:request',function()
     local src=source;if type(src)~='number' or src<=0 then return end
     local now=GetGameTimer();if lastRequest[src] and now-lastRequest[src]<1500 then return end;lastRequest[src]=now

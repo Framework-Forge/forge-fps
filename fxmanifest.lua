@@ -4,7 +4,7 @@ lua54 'yes'
 name 'forge-fps'
 author 'Forge Project - by: PierreMoraes'
 description 'Desempenho local, medição real e ajustes conservadores'
-version '1.3.3'
+version '1.3.4'
 
 shared_scripts {
     'config.lua',

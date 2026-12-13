@@ -75,7 +75,12 @@
   async function receive(event){
     const m=event.data;if(!m||typeof m!=='object')return;
     acceptLocale(m.locale);
-    if(m.action==='open'&&m.payload?.settings){epoch++;busy=false;applyPayload(m.payload);visible=true;testing=false;announce('Preferências locais · escolha um perfil para começar.');await tick();container?.focus();}
+    if(m.action==='open'&&m.payload?.settings){
+      epoch++;busy=false;applyPayload(m.payload);visible=true;testing=false;
+      if(m.tab==='admin'&&m.payload.policy?.admin)await changeTab('admin');
+      announce(tab==='admin'?t('Política do servidor'):'Preferências locais · escolha um perfil para começar.');
+      await tick();container?.focus();
+    }
     if(m.action==='close'){epoch++;visible=false;busy=false;hud=!!m.hud;position=m.position||position;if(m.settings)saved={...defaults,...m.settings};}
     if(m.action==='hud'){hud=!!m.visible;position=m.position||position;if(m.settings)saved={...defaults,...m.settings};}
     if(m.action==='lowFps'){lowFps=!!m.visible;lowFpsValue=m.fps;}
